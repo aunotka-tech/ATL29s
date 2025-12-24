@@ -38,8 +38,7 @@ export function ChatView({ selectedChatId, onNewMessage }: ChatViewProps) {
     setMessages(messagesData);
     await markAsReadAction(selectedChatId, user.id);
     setLoading(false);
-    refetchChats(); // Refresh only chats (for unread count)
-  }, [selectedChatId, user, refetchChats]);
+      }, [selectedChatId, user]);
 
   useEffect(() => {
     if (selectedChatId && user) {

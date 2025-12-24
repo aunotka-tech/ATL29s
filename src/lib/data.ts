@@ -1,215 +1,171 @@
-import fs from 'fs/promises';
-import path from 'path';
+import { 
+  collection, 
+  getDocs, 
+  doc, 
+  getDoc, 
+  addDoc, 
+  updateDoc, 
+  deleteDoc, 
+  query, 
+  where
+} from 'firebase/firestore';
+import { db } from './firebase'; 
 import type { User, Trip, Message } from './types';
-import { format, subDays, addMonths } from 'date-fns';
 
-// Path to the JSON file that acts as the database.
-const dbPath = path.join(process.cwd(), 'src', 'lib', 'database.json');
-
-// Type for the entire database structure.
-type Database = {
-  users: User[];
-  trips: Trip[];
-  messages: Message[];
+const convertDoc = <T>(docSnap: any): T => {
+  return { id: docSnap.id, ...docSnap.data() } as T;
 };
 
-// --- DATABASE HELPER FUNCTIONS ---
-
-// Reads the entire database from the JSON file.
-async function readDB(): Promise<Database> {
-  try {
-    const data = await fs.readFile(dbPath, 'utf-8');
-    return JSON.parse(data);
-  } catch (error) {
-    // If the file doesn't exist, return a default structure.
-    console.error("Could not read database file:", error);
-    // This is a fallback and should ideally not happen if the file is checked in.
-    return { users: [], trips: [], messages: [] };
-  }
-}
-
-// Writes the entire database to the JSON file.
-async function writeDB(db: Database): Promise<void> {
-  await fs.writeFile(dbPath, JSON.stringify(db, null, 2), 'utf-8');
-}
-
-
-// --- DATA INTERACTION FUNCTIONS ---
+// --- ПОЛЬЗОВАТЕЛИ ---
 
 export const getUsers = async (): Promise<User[]> => {
-  const db = await readDB();
-  // Never return passwords to the client
-  return db.users.map(u => {
+  const querySnapshot = await getDocs(collection(db, 'users'));
+  const users = querySnapshot.docs.map(doc => convertDoc<User>(doc));
+  return users.map(u => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { password, ...userWithoutPassword } = u;
-    return userWithoutPassword;
+    return userWithoutPassword as User;
   });
 };
 
 export const getUserById = async (id: string): Promise<User | undefined> => {
-  const db = await readDB();
-  return db.users.find(u => u.id === id);
-}
-
-export const getTrips = async (): Promise<Trip[]> => {
-  const db = await readDB();
-  return db.trips;
+  const docRef = doc(db, 'users', id);
+  const docSnap = await getDoc(docRef);
+  if (docSnap.exists()) return convertDoc<User>(docSnap);
+  return undefined;
 };
 
 export const getDrivers = async (): Promise<User[]> => {
-  const db = await readDB();
-  const drivers = db.users.filter(u => u.role === 'водитель');
-   // Never return passwords to the client
-  return drivers.map(u => {
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password, ...userWithoutPassword } = u;
-    return userWithoutPassword;
-  });
+  const allUsers = await getUsers();
+  return allUsers.filter(u => u.role === 'водитель');
 };
 
 export const addUser = async (user: Omit<User, 'id' | 'avatarUrl'>): Promise<User> => {
-  const db = await readDB();
-  const newUser: User = { ...user, id: `user-${Date.now()}`, avatarUrl: '' };
-  db.users.push(newUser);
-  await writeDB(db);
-  return newUser;
-};
-
-export const addTrip = async (trip: Omit<Trip, 'id' | 'driverName' | 'photoUrls'>): Promise<Trip> => {
-  const db = await readDB();
-  const driver = db.users.find(u => u.id === trip.driverId);
-  if (!driver) {
-    throw new Error('Driver not found');
-  }
-  const newTrip: Trip = { ...trip, id: `trip-${Date.now()}`, driverName: driver.name, photoUrls: [] };
-  db.trips.push(newTrip);
-  await writeDB(db);
-  return newTrip;
+  const userRef = await addDoc(collection(db, 'users'), { ...user, avatarUrl: '' });
+  return { ...user, id: userRef.id, avatarUrl: '' };
 };
 
 export const deleteUser = async (userId: string): Promise<void> => {
-    const db = await readDB();
-    const userIndex = db.users.findIndex(u => u.id === userId);
-    if (userIndex === -1) {
-        throw new Error('User not found');
-    }
-    
-    const deletedUser = db.users[userIndex];
-    if (deletedUser.role === 'водитель') {
-        db.trips = db.trips.filter(t => t.driverId !== userId);
-    }
-    
-    db.users.splice(userIndex, 1);
-    await writeDB(db);
-}
+  await deleteDoc(doc(db, 'users', userId));
+};
 
 export const updateUserRole = async (userId: string, role: User['role']): Promise<User> => {
-    const db = await readDB();
-    const user = db.users.find(u => u.id === userId);
-    if (!user) {
-        throw new Error('User not found');
-    }
-    user.role = role;
-    await writeDB(db);
-    return user;
-}
+  const userRef = doc(db, 'users', userId);
+  await updateDoc(userRef, { role });
+  const updatedSnap = await getDoc(userRef);
+  return convertDoc<User>(updatedSnap);
+};
 
 export const updateUserPassword = async (userId: string, newPassword: string): Promise<User> => {
-    const db = await readDB();
-    const user = db.users.find(u => u.id === userId);
-    if (!user) {
-        throw new Error('User not found');
-    }
-    user.password = newPassword;
-    await writeDB(db);
-    return user;
-}
+  const userRef = doc(db, 'users', userId);
+  await updateDoc(userRef, { password: newPassword });
+  const updatedSnap = await getDoc(userRef);
+  return convertDoc<User>(updatedSnap);
+};
 
 export const updateUserAvatar = async (userId: string, avatarUrl: string): Promise<User> => {
-    const db = await readDB();
-    const user = db.users.find(u => u.id === userId);
-    if (!user) {
-        throw new Error('User not found');
-    }
-    user.avatarUrl = avatarUrl;
-    await writeDB(db);
-    return user;
-}
+  const userRef = doc(db, 'users', userId);
+  await updateDoc(userRef, { avatarUrl });
+  const updatedSnap = await getDoc(userRef);
+  return convertDoc<User>(updatedSnap);
+};
+
+// --- РЕЙСЫ ---
+
+export const getTrips = async (): Promise<Trip[]> => {
+  const querySnapshot = await getDocs(collection(db, 'trips'));
+  return querySnapshot.docs.map(doc => convertDoc<Trip>(doc));
+};
+
+export const addTrip = async (trip: Omit<Trip, 'id' | 'driverName' | 'photoUrls'>): Promise<Trip> => {
+  const driver = await getUserById(trip.driverId);
+  if (!driver) throw new Error('Driver not found');
+  const newTripData = { ...trip, driverName: driver.name, photoUrls: [] };
+  const tripRef = await addDoc(collection(db, 'trips'), newTripData);
+  return { ...newTripData, id: tripRef.id };
+};
 
 export const updateTripStatus = async (tripId: string, status: Trip['status']): Promise<Trip> => {
-    const db = await readDB();
-    const trip = db.trips.find(t => t.id === tripId);
-    if (!trip) {
-        throw new Error('Trip not found');
-    }
-    trip.status = status;
-    await writeDB(db);
-    return trip;
-}
+  const tripRef = doc(db, 'trips', tripId);
+  await updateDoc(tripRef, { status });
+  const updatedSnap = await getDoc(tripRef);
+  return convertDoc<Trip>(updatedSnap);
+};
 
 export const addPhotoToTrip = async (tripId: string, newPhotoUrls: string[]): Promise<Trip> => {
-    const db = await readDB();
-    const trip = db.trips.find(t => t.id === tripId);
-    if (!trip) {
-        throw new Error('Trip not found');
-    }
-    if (!trip.photoUrls) {
-        trip.photoUrls = [];
-    }
-    trip.photoUrls.push(...newPhotoUrls);
-    await writeDB(db);
-    return trip;
-}
+  const tripRef = doc(db, 'trips', tripId);
+  const tripSnap = await getDoc(tripRef);
+  if (!tripSnap.exists()) throw new Error('Trip not found');
+  const currentPhotos = tripSnap.data().photoUrls || [];
+  const updatedPhotos = [...currentPhotos, ...newPhotoUrls];
+  await updateDoc(tripRef, { photoUrls: updatedPhotos });
+  return { ...convertDoc<Trip>(tripSnap), photoUrls: updatedPhotos };
+};
+
+// --- СООБЩЕНИЯ (ИСПРАВЛЕНО) ---
 
 export const getMessagesForUser = async(currentUserId: string): Promise<Message[]> => {
-    const db = await readDB();
-    const user = db.users.find(u => u.id === currentUserId);
-    if (!user) return [];
+  const querySnapshot = await getDocs(collection(db, 'messages'));
+  const allMessages = querySnapshot.docs.map(doc => convertDoc<Message>(doc));
+  
+  const user = await getUserById(currentUserId);
+  if (!user) return [];
 
-    return db.messages.filter(msg => 
-        msg.senderId === 'system' ||
-        msg.recipientId === currentUserId ||
-        msg.senderId === currentUserId ||
-        msg.recipientId === user.role
-    ).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
-}
+  return allMessages.filter(msg => 
+    user.role === 'администратор' || // Админ видит всё
+    msg.senderId === 'system' ||
+    msg.recipientId === currentUserId ||
+    msg.senderId === currentUserId ||
+    msg.recipientId === user.role
+  ).sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+};
 
 export const addMessage = async (message: Omit<Message, 'id' | 'timestamp' | 'isRead' | 'senderName' | 'readBy'>): Promise<Message> => {
-    const db = await readDB();
-    const sender = db.users.find(u => u.id === message.senderId);
-    
-    if (!sender && message.senderId !== 'system') throw new Error("Sender not found");
+  let senderName = 'Система';
+  if (message.senderId !== 'system') {
+    const sender = await getUserById(message.senderId);
+    if (sender) senderName = sender.name;
+  }
 
-    const newMessage: Message = {
-        ...message,
-        id: `msg-${Date.now()}`,
-        timestamp: new Date().toISOString(),
-        isRead: false,
-        senderName: message.senderId === 'system' ? 'Система' : sender!.name,
-        readBy: [],
-        content: message.content,
-    };
-    db.messages.push(newMessage);
-    await writeDB(db);
-    return newMessage;
+  const newMessageData = {
+    ...message,
+    timestamp: new Date().toISOString(),
+    isRead: false,
+    senderName,
+    readBy: [],
+    content: message.content,
+  };
+
+  const msgRef = await addDoc(collection(db, 'messages'), newMessageData);
+  return { ...newMessageData, id: msgRef.id };
 };
 
 export const markMessagesAsRead = async (chatId: string, currentUserId: string): Promise<void> => {
-    const db = await readDB();
-    const user = db.users.find(u => u.id === currentUserId);
-    if (!user) return;
+  const user = await getUserById(currentUserId);
+  if (!user) return;
 
-    db.messages.forEach(msg => {
-        const isBroadcast = msg.recipientId === 'водитель' || msg.recipientId === 'оператор';
-        
-        if (!isBroadcast && msg.senderId === chatId && msg.recipientId === currentUserId && !msg.isRead) {
-            msg.isRead = true;
-        }
+  const querySnapshot = await getDocs(collection(db, 'messages'));
+  const allMessages = querySnapshot.docs.map(doc => convertDoc<Message>(doc));
 
-        if (isBroadcast && msg.recipientId === user.role && msg.readBy && !msg.readBy.includes(currentUserId)) {
-             msg.readBy.push(currentUserId);
-        }
-    });
+  const updates = allMessages.map(async (msg) => {
+    const isBroadcast = msg.recipientId === 'водитель' || msg.recipientId === 'оператор';
+    let needsUpdate = false;
+    let updateData: any = {};
 
-    await writeDB(db);
+    if (!isBroadcast && msg.senderId === chatId && msg.recipientId === currentUserId && !msg.isRead) {
+       needsUpdate = true;
+       updateData.isRead = true;
+    }
+
+    if (isBroadcast && msg.recipientId === user.role && msg.readBy && !msg.readBy.includes(currentUserId)) {
+       needsUpdate = true;
+       updateData.readBy = [...(msg.readBy || []), currentUserId];
+    }
+
+    if (needsUpdate) {
+        await updateDoc(doc(db, 'messages', msg.id), updateData);
+    }
+  });
+
+  await Promise.all(updates);
 };

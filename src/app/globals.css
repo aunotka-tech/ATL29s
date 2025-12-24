@@ -60,5 +60,12 @@
   }
   body {
     @apply bg-background text-foreground;
+    
+    /* 👇 ВАЖНЫЕ НАСТРОЙКИ ДЛЯ МОБИЛЬНОГО ПРИЛОЖЕНИЯ 👇 */
+    overflow-x: hidden;           /* Запрещает горизонтальную прокрутку */
+    width: 100vw;                 /* Фиксирует ширину ровно в экран */
+    min-height: 100vh;            /* Высота минимум в экран */
+    overscroll-behavior-y: none;  /* Убирает эффект "резинки" при прокрутке вверх */
+    -webkit-tap-highlight-color: transparent; /* Убирает серый фон при нажатии на кнопки */
   }
 }

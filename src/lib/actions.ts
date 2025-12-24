@@ -1,6 +1,6 @@
-'use server';
+// 'use server'; <--- УДАЛЕНО
 
-import { revalidatePath } from 'next/cache';
+// import { revalidatePath } from 'next/cache'; <--- УДАЛЕНО, в APK это не работает
 import { z } from 'zod';
 import { 
     getUsers as getUsersData, 
@@ -20,7 +20,7 @@ import {
     updateUserAvatar,
 } from './data';
 import type { Trip, User, Message, Chat } from './types';
-import { subDays } from 'date-fns';
+// import { subDays } from 'date-fns'; // Если не используется, можно убрать
 
 // USER & DRIVER ACTIONS
 // ===================================
@@ -81,9 +81,9 @@ export async function createDriverAction(values: z.infer<typeof driverSchema>) {
     try {
         const password = Math.random().toString(36).slice(-8);
         await addUser({ ...validatedFields.data, role: 'водитель', password });
-        revalidatePath('/admin/drivers');
-        revalidatePath('/admin/dashboard');
-        revalidatePath('/messenger');
+        // revalidatePath('/admin/drivers');
+        // revalidatePath('/admin/dashboard');
+        // revalidatePath('/messenger');
         return { success: true, password: password };
     } catch (error) {
         return { success: false, message: 'Не удалось создать пользователя' };
@@ -102,9 +102,9 @@ export async function deleteUserAction(userId: string, currentUserId: string) {
 
     try {
         await deleteUser(userId);
-        revalidatePath('/admin/drivers');
-        revalidatePath('/admin/dashboard');
-        revalidatePath('/messenger');
+        // revalidatePath('/admin/drivers');
+        // revalidatePath('/admin/dashboard');
+        // revalidatePath('/messenger');
         return { success: true, message: 'Пользователь удален.' };
     } catch (error) {
         return { success: false, message: 'Не удалось удалить пользователя.' };
@@ -119,7 +119,7 @@ export async function updateUserRoleAction(userId: string, role: User['role'], c
 
     try {
         await updateUserRole(userId, role);
-        revalidatePath('/admin/drivers');
+        // revalidatePath('/admin/drivers');
         return { success: true, message: 'Роль пользователя обновлена.' };
     } catch (error) {
         return { success: false, message: 'Не удалось обновить роль.' };
@@ -144,7 +144,7 @@ export async function resetPasswordAction(userId: string, currentUserId: string)
 export async function updateUserAvatarAction(userId: string, avatarUrl: string) {
     try {
         const updatedUser = await updateUserAvatar(userId, avatarUrl);
-        revalidatePath('/'); // Revalidate all paths
+        // revalidatePath('/'); // Revalidate all paths
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         const { password, ...userWithoutPassword } = updatedUser;
         return { success: true, user: userWithoutPassword, message: 'Аватар обновлен.' };
@@ -195,9 +195,9 @@ export async function createTripAction(values: z.infer<typeof tripSchema>) {
             type: 'text',
         });
 
-        revalidatePath('/admin/dashboard');
-        revalidatePath('/driver/dashboard');
-        revalidatePath('/messenger');
+        // revalidatePath('/admin/dashboard');
+        // revalidatePath('/driver/dashboard');
+        // revalidatePath('/messenger');
         return { success: true, message: 'Рейс успешно создан' };
     } catch (error) {
         return { success: false, message: 'Не удалось создать рейс' };
@@ -226,9 +226,9 @@ export async function updateTripStatusAction(tripId: string, status: Trip['statu
         type: 'text',
     });
 
-    revalidatePath('/admin/dashboard');
-    revalidatePath('/driver/dashboard');
-    revalidatePath('/messenger');
+    // revalidatePath('/admin/dashboard');
+    // revalidatePath('/driver/dashboard');
+    // revalidatePath('/messenger');
 
     const users = await getUsersData();
     const driver = users.find(u => u.id === updatedTrip.driverId);
@@ -258,9 +258,9 @@ export async function addPhotoToTripAction(tripId: string, photoUrls: string[]) 
             });
         }
 
-        revalidatePath('/admin/dashboard');
-        revalidatePath('/driver/dashboard');
-        revalidatePath('/messenger');
+        // revalidatePath('/admin/dashboard');
+        // revalidatePath('/driver/dashboard');
+        // revalidatePath('/messenger');
         
         const users = await getUsersData();
         const driverData = users.find(u => u.id === updatedTrip.driverId);
@@ -319,7 +319,7 @@ export async function sendMessageAction(values: z.infer<typeof messageSchema>) {
     }
     try {
         const newMessage = await addMessageData(validatedFields.data);
-        revalidatePath('/messenger');
+        // revalidatePath('/messenger');
         return { success: true, message: 'Сообщение отправлено', data: newMessage };
     } catch (error) {
         return { success: false, message: 'Не удалось отправить сообщение' };
@@ -463,7 +463,7 @@ export async function getMessagesForChatAction(chatId: string, currentUserId: st
 export async function markAsReadAction(chatId: string, currentUserId: string) {
     try {
         await markMessagesAsReadData(chatId, currentUserId);
-        revalidatePath('/messenger');
+        // revalidatePath('/messenger');
         return { success: true };
     } catch(e) {
         return { success: false, message: "Failed to mark as read" };

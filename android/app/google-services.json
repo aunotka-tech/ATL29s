@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "679459843728",
+    "project_id": "atldrivers29beta-1864260-adbdf",
+    "storage_bucket": "atldrivers29beta-1864260-adbdf.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:679459843728:android:f2447f196d81086200f215",
+        "android_client_info": {
+          "package_name": "com.atl"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB7Ezn2kkr_VZNuPZI_7b8sbpKP6Xts96g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
